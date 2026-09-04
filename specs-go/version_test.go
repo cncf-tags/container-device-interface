@@ -128,6 +128,45 @@ func TestMinimumRequiredVersion(t *testing.T) {
 			want: "1.2.0",
 		},
 		{
+			doc: "v1.2.0 wildcard device node path",
+			spec: &specs.Spec{
+				ContainerEdits: specs.ContainerEdits{
+					DeviceNodes: []*specs.DeviceNode{{Path: "/dev/dri/card*"}},
+				},
+			},
+			want: "1.2.0",
+		},
+		{
+			doc: "v1.2.0 wildcard device node host path",
+			spec: &specs.Spec{
+				ContainerEdits: specs.ContainerEdits{
+					DeviceNodes: []*specs.DeviceNode{{
+						Path:     "/dev/card[0-9]",
+						HostPath: "/vendorroot/dev/card[0-9]",
+					}},
+				},
+			},
+			want: "1.2.0",
+		},
+		{
+			doc: "v1.2.0 escaped wildcard is still a pattern",
+			spec: &specs.Spec{
+				ContainerEdits: specs.ContainerEdits{
+					DeviceNodes: []*specs.DeviceNode{{Path: `/dev/literal\*`}},
+				},
+			},
+			want: "1.2.0",
+		},
+		{
+			doc: "no wildcards in device node paths",
+			spec: &specs.Spec{
+				ContainerEdits: specs.ContainerEdits{
+					DeviceNodes: []*specs.DeviceNode{{Path: "/dev/card0"}},
+				},
+			},
+			want: "0.3.0",
+		},
+		{
 			doc: "device-scoped feature",
 			spec: &specs.Spec{
 				Devices: []specs.Device{{
@@ -144,6 +183,17 @@ func TestMinimumRequiredVersion(t *testing.T) {
 				Devices: []specs.Device{{
 					ContainerEdits: specs.ContainerEdits{
 						DeviceCgroupRules: []*specs.DeviceCgroupRule{{Type: "c"}},
+					},
+				}},
+			},
+			want: "1.2.0",
+		},
+		{
+			doc: "device-scoped wildcard device node path",
+			spec: &specs.Spec{
+				Devices: []specs.Device{{
+					ContainerEdits: specs.ContainerEdits{
+						DeviceNodes: []*specs.DeviceNode{{Path: "/dev/mei*"}},
 					},
 				}},
 			},
@@ -215,6 +265,16 @@ func TestValidateVersion(t *testing.T) {
 			version: "1.3.0",
 			spec:    &specs.Spec{},
 			wantErr: `invalid version "1.3.0"`,
+		},
+		{
+			doc:     "version too old for wildcard device node",
+			version: "1.1.0",
+			spec: &specs.Spec{
+				ContainerEdits: specs.ContainerEdits{
+					DeviceNodes: []*specs.DeviceNode{{Path: "/dev/dri/card*"}},
+				},
+			},
+			wantErr: "the spec version must be at least v1.2.0",
 		},
 		{
 			doc:     "malformed version",
