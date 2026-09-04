@@ -59,6 +59,9 @@ var (
 	}
 )
 
+// ErrNotADevice is returned when a host path is not a device node.
+var ErrNotADevice = errors.New("not a device node")
+
 // ContainerEdits represent updates to be applied to an OCI Spec.
 // These updates can be specific to a CDI device, or they can be
 // specific to a CDI Spec. In the former case these edits should
@@ -91,8 +94,13 @@ func (e *ContainerEdits) Apply(spec *oci.Spec) error {
 		editor.AddMultipleProcessEnv(e.Env)
 	}
 
-	for _, d := range e.DeviceNodes {
-		// Work on a copy of the device node. e.DeviceNodes may point into a
+	deviceNodes, err := expandWildcards(e.DeviceNodes)
+	if err != nil {
+		return err
+	}
+
+	for _, d := range deviceNodes {
+		// Work on a copy of the device node. The device node may point into a
 		// cached Spec (see Cache.InjectDevices), and fillMissingInfo() must
 		// not write host-derived information back into the cache: that would
 		// make later injections skip the host check and reuse stale values,
@@ -380,6 +388,9 @@ func (d *DeviceNode) Validate() error {
 	case strings.Trim(d.Permissions, "rwm") != "":
 		return fmt.Errorf("device %q: invalid permissions %q",
 			d.Path, d.Permissions)
+	}
+	if err := d.validateWildcards(); err != nil {
+		return err
 	}
 
 	return nil
