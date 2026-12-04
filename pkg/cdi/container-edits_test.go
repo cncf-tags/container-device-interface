@@ -18,6 +18,7 @@ package cdi
 
 import (
 	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
 
@@ -536,6 +537,12 @@ func TestApplyContainerEdits(t *testing.T) {
 		nullDeviceMajor = 3
 		nullDeviceMinor = 2
 	}
+
+	// An existing host directory and a symlink to a device node, for the
+	// bind mounts injected into a container with a user namespace.
+	hostDir := t.TempDir()
+	nullLink := filepath.Join(hostDir, "null")
+	require.NoError(t, os.Symlink("/dev/null", nullLink))
 
 	type testCase struct {
 		name   string
@@ -1262,6 +1269,103 @@ func TestApplyContainerEdits(t *testing.T) {
 						Destination: "/dest/path/d",
 						Type:        "bind",
 						Options:     []string{"rbind", "ridmap"},
+					},
+				},
+			},
+		},
+		{
+			name: "device node mount added to container with Linux user namespace and uid/gid mappings",
+			spec: &oci.Spec{
+				Linux: &oci.Linux{
+					UIDMappings: []oci.LinuxIDMapping{
+						{
+							ContainerID: 0,
+							HostID:      1000,
+							Size:        999,
+						},
+					},
+					GIDMappings: []oci.LinuxIDMapping{
+						{
+							ContainerID: 0,
+							HostID:      2000,
+							Size:        777,
+						},
+					},
+					Namespaces: []oci.LinuxNamespace{
+						{
+							Type: oci.UserNamespace,
+							Path: "/foo/bar",
+						},
+					},
+				},
+			},
+			edits: &cdi.ContainerEdits{
+				Mounts: []*cdi.Mount{
+					{
+						HostPath:      "/dev/null",
+						ContainerPath: "/dest/path/a",
+						Options:       []string{"ro", "bind"},
+					},
+					{
+						HostPath:      "/some/host/path1",
+						ContainerPath: "/dest/path/b",
+						Options:       []string{"ro", "bind"},
+					},
+					{
+						HostPath:      hostDir,
+						ContainerPath: "/dest/path/c",
+						Options:       []string{"ro", "rbind"},
+					},
+					{
+						HostPath:      nullLink,
+						ContainerPath: "/dest/path/d",
+						Options:       []string{"ro", "bind"},
+					},
+				},
+			},
+			result: &oci.Spec{
+				Linux: &oci.Linux{
+					UIDMappings: []oci.LinuxIDMapping{
+						{
+							ContainerID: 0,
+							HostID:      1000,
+							Size:        999,
+						},
+					},
+					GIDMappings: []oci.LinuxIDMapping{
+						{
+							ContainerID: 0,
+							HostID:      2000,
+							Size:        777,
+						},
+					},
+					Namespaces: []oci.LinuxNamespace{
+						{
+							Type: oci.UserNamespace,
+							Path: "/foo/bar",
+						},
+					},
+				},
+				Mounts: []oci.Mount{
+					{
+						Source:      "/dev/null",
+						Destination: "/dest/path/a",
+						Options:     []string{"ro", "bind"},
+					},
+					{
+						Source:      "/some/host/path1",
+						Destination: "/dest/path/b",
+						Options:     []string{"ro", "bind", "idmap"},
+					},
+					{
+						Source:      hostDir,
+						Destination: "/dest/path/c",
+						Options:     []string{"ro", "rbind", "ridmap"},
+					},
+					{
+						Source:      nullLink,
+						Destination: "/dest/path/d",
+						Options:     []string{"ro", "bind"},
 					},
 				},
 			},

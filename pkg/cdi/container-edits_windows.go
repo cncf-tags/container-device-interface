@@ -24,3 +24,8 @@ import "fmt"
 func (d *DeviceNode) fillMissingInfo() error {
 	return fmt.Errorf("unimplemented")
 }
+
+// isDeviceNode always returns false on Windows.
+func isDeviceNode(_ string) bool {
+	return false
+}
