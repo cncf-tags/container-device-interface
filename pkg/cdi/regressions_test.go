@@ -41,6 +41,7 @@ func TestCDIInjectionRace(t *testing.T) {
 			expectError: true,
 		},
 		{description: "expect properly injected resolvable CDI devices",
+			// The device paths must not exist on the host, or injection sets FileMode from them.
 			cdiSpecFiles: []string{
 				`
 cdiVersion: "0.3.0"
@@ -49,7 +50,7 @@ devices:
   - name: foo
     containerEdits:
       deviceNodes:
-        - path: /dev/loop8
+        - path: /dev/vendor1-foo
           type: b
           major: 7
           minor: 8
@@ -66,7 +67,7 @@ devices:
   - name: bar
     containerEdits:
       deviceNodes:
-        - path: /dev/loop9
+        - path: /dev/vendor2-bar
           type: b
           major: 7
           minor: 9
@@ -83,13 +84,13 @@ containerEdits:
 			},
 			expectDevices: []oci.LinuxDevice{
 				{
-					Path:  "/dev/loop8",
+					Path:  "/dev/vendor1-foo",
 					Type:  "b",
 					Major: 7,
 					Minor: 8,
 				},
 				{
-					Path:  "/dev/loop9",
+					Path:  "/dev/vendor2-bar",
 					Type:  "b",
 					Major: 7,
 					Minor: 9,
@@ -121,7 +122,7 @@ containerEdits:
 			err = injectFun(spec)
 			assert.Equal(t, test.expectError, err != nil)
 
-			if err != nil {
+			if err == nil {
 				if test.expectEnv != nil {
 					for _, expectedEnv := range test.expectEnv {
 						assert.Contains(t, spec.Process.Env, expectedEnv)
