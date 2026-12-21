@@ -146,7 +146,10 @@ func (e *ContainerEdits) Apply(spec *oci.Spec) error {
 
 			editor.RemoveMount(m.ContainerPath)
 
-			if !specHasIDMappingNamespace(spec) {
+			// Device nodes are bind-mounted without [r]idmap: devtmpfs, where
+			// they normally live, does not support idmapped mounts, so the
+			// runtime would fail to create the container.
+			if !specHasIDMappingNamespace(spec) || isDeviceNode(m.HostPath) {
 				editor.AddMount(mnt.toOCI())
 			} else {
 				editor.AddMount(mnt.toOCI(withIDMapForBindMount()))
