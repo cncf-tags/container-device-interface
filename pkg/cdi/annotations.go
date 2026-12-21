@@ -31,8 +31,9 @@ const (
 
 // UpdateAnnotations updates annotations with a plugin-specific CDI device
 // injection request for the given devices. Upon any error a non-nil error
-// is returned and annotations are left intact. By convention plugin should
-// be in the format of "vendor.device-type".
+// is returned and annotations are left intact. An empty list of devices
+// also leaves annotations intact. By convention plugin should be in the
+// format of "vendor.device-type".
 func UpdateAnnotations(annotations map[string]string, plugin string, deviceID string, devices []string) (map[string]string, error) {
 	key, err := AnnotationKey(plugin, deviceID)
 	if err != nil {
@@ -40,6 +41,10 @@ func UpdateAnnotations(annotations map[string]string, plugin string, deviceID st
 	}
 	if _, ok := annotations[key]; ok {
 		return annotations, fmt.Errorf("CDI annotation failed, key %q used", key)
+	}
+	// ParseAnnotations rejects an empty value, so there is nothing to add.
+	if len(devices) == 0 {
+		return annotations, nil
 	}
 	value, err := AnnotationValue(devices)
 	if err != nil {

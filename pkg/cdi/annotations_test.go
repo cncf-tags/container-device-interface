@@ -204,6 +204,30 @@ func TestUpdateAnnotations(t *testing.T) {
 			},
 		},
 		{
+			// An empty value would make ParseAnnotations reject every
+			// CDI annotation of the container, not only this one.
+			name: "multiple plugins, one without devices",
+			injections: []*inject{
+				{
+					plugin: "vendor1.class",
+					devID:  "device",
+					devices: []string{
+						"vendor1.com/class=device1",
+					},
+				},
+				{
+					plugin: "vendor2.class",
+					devID:  "device",
+				},
+			},
+			annotations: map[string]string{
+				AnnotationPrefix + "vendor1.class_device": "vendor1.com/class=device1",
+			},
+			parsed: []string{
+				"vendor1.com/class=device1",
+			},
+		},
+		{
 			name: "invalid, empty plugin",
 			injections: []*inject{
 				{
