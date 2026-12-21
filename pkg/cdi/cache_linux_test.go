@@ -24,8 +24,10 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	oci "github.com/opencontainers/runtime-spec/specs-go"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -141,6 +143,34 @@ devices:
 	require.NoError(t, err)
 	require.Nil(t, unresolved)
 	require.Equal(t, resultingSpec, ociSpec)
+}
+
+// TestRenamedSpecDirIsWatchedAgain verifies that a Spec directory is watched again after a rename.
+func TestRenamedSpecDirIsWatchedAgain(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cdi")
+	writeSpec := func(device string) {
+		spec := `{"cdiVersion":"0.3.0","kind":"vendor.com/device","devices":[{"name":"` + device + `","containerEdits":{"env":["FOO=bar"]}}]}`
+		require.NoError(t, os.MkdirAll(dir, 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "spec.json"), []byte(spec), 0o644))
+	}
+
+	writeSpec("dev1")
+	cache, err := NewCache(WithSpecDirs(dir))
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		assert.NoError(t, cache.Configure(WithAutoRefresh(false)))
+	})
+	require.NotNil(t, cache.GetDevice("vendor.com/device=dev1"))
+
+	// Let the watcher handle the rename before the directory is created again.
+	require.NoError(t, os.Rename(dir, dir+".old"))
+	require.Eventually(t, func() bool {
+		return cache.GetDevice("vendor.com/device=dev1") == nil
+	}, time.Second, 10*time.Millisecond)
+
+	writeSpec("dev2")
+	require.NoError(t, cache.Refresh())
+	require.NotNil(t, cache.GetDevice("vendor.com/device=dev2"))
 }
 
 type emfile struct {

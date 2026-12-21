@@ -513,7 +513,8 @@ func (w *watch) watch(fsw *fsnotify.Watcher, c *Cache) {
 				c.mu.Unlock()
 				continue
 			}
-			if fsOp&fsnotify.Remove != 0 && isTracked {
+			// A removed or renamed directory is no longer watched at its configured path.
+			if fsOp&(fsnotify.Remove|fsnotify.Rename) != 0 && isTracked {
 				w.markRemoved(c.dirErrors, event.Name)
 			}
 			w.update(c.dirErrors)
