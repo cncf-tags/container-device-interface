@@ -132,15 +132,23 @@ func versionIndex(v version) int {
 
 // requiresV120 returns true if the spec uses v1.2.0 features.
 func requiresV120(spec *Spec) bool {
-	// The v1.2.0 spec allows device cgroup rules to be specified at a spec level.
-	if len(spec.ContainerEdits.DeviceCgroupRules) > 0 {
-		return true
-	}
+	var edits []*ContainerEdits
 
 	for _, d := range spec.Devices {
-		// The v1.2.0 spec allows device cgroup rules to be specified at a device level.
-		if len(d.ContainerEdits.DeviceCgroupRules) > 0 {
+		edits = append(edits, &d.ContainerEdits)
+	}
+
+	edits = append(edits, &spec.ContainerEdits)
+	for _, e := range edits {
+		// Device cgroup rules were added in v1.2.0.
+		if len(e.DeviceCgroupRules) > 0 {
 			return true
+		}
+		for _, dn := range e.DeviceNodes {
+			// Wildcards in the paths of device nodes were added in v1.2.0.
+			if HasWildcards(dn.Path) || HasWildcards(dn.HostPath) {
+				return true
+			}
 		}
 	}
 
