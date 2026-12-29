@@ -76,6 +76,18 @@ func deviceInfoFromPath(path string) (*deviceInfo, error) {
 	return &di, nil
 }
 
+// isDeviceNode returns true if path is a block or character device node
+// on the host. It follows symlinks, like the runtime does for the source
+// of a bind mount.
+func isDeviceNode(path string) bool {
+	var stat unix.Stat_t
+	if err := unix.Stat(path, &stat); err != nil {
+		return false
+	}
+	mode := stat.Mode & unix.S_IFMT
+	return mode == unix.S_IFBLK || mode == unix.S_IFCHR
+}
+
 // fillMissingInfo fills in missing mandatory attributes from the host device.
 func (d *DeviceNode) fillMissingInfo() error {
 	hasMinimalSpecification := d.Type != "" && (d.Major != 0 || d.Type == fifoDevice)
